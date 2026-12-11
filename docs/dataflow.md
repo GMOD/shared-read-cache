@@ -17,7 +17,7 @@ Only two things about a key are per-caller: whether _this_ caller aborted, and
 whether its abort was the last one. Everything else — the promise, the value,
 its weight against the budget, its position in LRU order — belongs to the entry.
 
-## Why the caller's signal is checked twice
+## Where the caller's signal is checked
 
 The first check is before the cache lookup. A caller can arrive with a signal
 that has already fired, because the abort happened while some earlier `await`
@@ -28,10 +28,12 @@ someone else's read, which is the bug that shipped in
 that aborted before the listener was added, so the waiter count could then never
 reach zero, and the read became uncancellable for everyone joined to it.
 
-The second check is after the shared promise settles, on both the resolve and
-the reject path. The check reports this caller's own cancellation in preference
-to the shared read's outcome. A caller that asked to stop gets its cancellation,
-and if the read itself was cancelled, every joined caller asked for that.
+The callback checks handle a synchronous abort during key mapping or fill
+startup, before any new waiter listeners have been registered. The final check
+is after the shared promise settles, on both the resolve and reject paths. The
+check reports this caller's own cancellation in preference to the shared read's
+outcome. A caller that asked to stop gets its cancellation, and if the read
+itself was cancelled, every joined caller asked for that.
 
 ## What `join` does with a signal
 
@@ -56,8 +58,9 @@ and if the read itself was cancelled, every joined caller asked for that.
   support anyway. Consumers do hand-roll `{ aborted: false }`; `@gmod/bam`'s
   `test/csi.test.ts` is one.
 - **an already-aborted signal** — not a waiter (see above). Unreachable today,
-  because `get()` rejects such a caller before `join` sees it, with no `await`
-  in between.
+  because `get()` checks the signal before lookup, after mapping the key, and
+  after invoking the fill. If the fill synchronously aborts the caller, `get()`
+  cancels the read when no other caller has joined.
 
 Only the last waiter's abort reaches the read. The listener removes its signal
 from the set, and aborts the entry's controller only if the set is now empty and
