@@ -146,6 +146,61 @@ test('a caller that arrives already aborted does not pin the read', async () => 
   await expect(ownerP).rejects.toThrow(/abort/i)
 })
 
+test('a caller aborted while starting a fill rejects before the read settles', async () => {
+  const owner = new AbortController()
+  const reason = new Error('cancelled while starting')
+  const { fill, stats, release } = parkedFill('data', { honourAbort: false })
+  const cache = new SharedReadCache<string, string>({
+    fill: (key, signal) => {
+      const read = fill(key, signal)
+      owner.abort(reason)
+      return read
+    },
+  })
+
+  const outcome = vi.fn<(error: unknown) => void>()
+  const done = cache.get('k', owner.signal).catch(outcome)
+  try {
+    await tick()
+    expect(outcome).toHaveBeenCalledWith(reason)
+    expect(stats.cancelled).toBe(1)
+    expect(cache.has('k')).toBe(false)
+  } finally {
+    release()
+    await done
+  }
+})
+
+test('an abort during cache key mapping does not cancel another waiter', async () => {
+  const cancelled = new AbortController()
+  const reason = new Error('cancelled during lookup')
+  const { fill, stats, release } = parkedFill('data')
+  let cancelOnLookup = false
+  const cache = new SharedReadCache<string, string>({
+    fill,
+    cacheKey: key => {
+      if (cancelOnLookup) {
+        cancelled.abort(reason)
+      }
+      return key
+    },
+  })
+  const waiter = cache.get('k')
+  cancelOnLookup = true
+  const outcome = vi.fn<(error: unknown) => void>()
+  const done = cache.get('k', cancelled.signal).catch(outcome)
+  try {
+    await tick()
+    expect(outcome).toHaveBeenCalledWith(reason)
+    expect(stats.cancelled).toBe(0)
+    expect(stats.calls).toBe(1)
+  } finally {
+    release()
+    await expect(waiter).resolves.toBe('data')
+    await done
+  }
+})
+
 test('a caller does not join a read every waiter has abandoned', async () => {
   // the read ignores its cancellation, so it is still in the cache when the
   // next caller arrives

@@ -140,6 +140,8 @@ export class SharedReadCache<K, V> implements BudgetMember {
     throwIfAborted(signal)
 
     const cacheKey = this.toCacheKey(key)
+    // The caller-supplied mapping can synchronously abort its own signal.
+    throwIfAborted(signal)
     let entry = this.entries.get(cacheKey)
     if (entry && this.isDoomed(entry)) {
       this.release(cacheKey)
@@ -149,6 +151,16 @@ export class SharedReadCache<K, V> implements BudgetMember {
       this.touch(cacheKey, entry)
     } else {
       entry = this.start(cacheKey, key, fill)
+    }
+    // A fill starts synchronously, before join() installs the abort listener.
+    // If the caller has already left, abort an otherwise unclaimed read.
+    if (signal?.aborted) {
+      const reason = abortReason(signal)
+      const pending = entry.pending
+      if (pending && !pending.pinned && pending.signals.size === 0) {
+        pending.controller.abort(reason)
+      }
+      throw reason
     }
     if (entry.pending) {
       this.join(entry.pending, signal)
