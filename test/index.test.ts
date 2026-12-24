@@ -146,6 +146,25 @@ test('a caller that arrives already aborted does not pin the read', async () => 
   await expect(ownerP).rejects.toThrow(/abort/i)
 })
 
+test('a fill that aborts its own caller as it starts does not strand it', async () => {
+  const controller = new AbortController()
+  const reason = new Error('gave up')
+  let shared: AbortSignal | undefined
+  const cache = new SharedReadCache<string, string>({
+    fill: (_key, signal) => {
+      shared = signal
+      controller.abort(reason)
+      return new Promise(() => 'never settles')
+    },
+  })
+  const outcome = cache.get('k', controller.signal).catch((e: unknown) => e)
+  const timeout = new Promise(resolve => {
+    setTimeout(resolve, 100, 'still waiting')
+  })
+  expect(await Promise.race([outcome, timeout])).toBe(reason)
+  expect(shared?.aborted).toBe(true)
+})
+
 test('a caller does not join a read every waiter has abandoned', async () => {
   // the read ignores its cancellation, so it is still in the cache when the
   // next caller arrives

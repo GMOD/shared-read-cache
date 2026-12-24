@@ -152,6 +152,8 @@ export class SharedReadCache<K, V> implements BudgetMember {
     }
     if (entry.pending) {
       this.join(entry.pending, signal)
+      // the fill may have aborted this caller as it started
+      throwIfAborted(signal)
     }
 
     try {
@@ -375,9 +377,7 @@ export class SharedReadCache<K, V> implements BudgetMember {
   private join(pending: PendingRead, signal?: AbortSignal) {
     if (!isSubscribable(signal)) {
       pending.pinned = true
-    } else if (!signal.aborted && !pending.signals.has(signal)) {
-      // An abort listener never fires on a signal that aborted before it was
-      // added, so such a caller would pin the read. get() already rejects it.
+    } else if (!pending.signals.has(signal)) {
       const onAbort = () => {
         pending.signals.delete(signal)
         if (!pending.pinned && pending.signals.size === 0) {
@@ -385,7 +385,12 @@ export class SharedReadCache<K, V> implements BudgetMember {
         }
       }
       pending.signals.set(signal, onAbort)
-      signal.addEventListener('abort', onAbort, { once: true })
+      if (signal.aborted) {
+        // a listener added now would never fire, and would pin the read
+        onAbort()
+      } else {
+        signal.addEventListener('abort', onAbort, { once: true })
+      }
     }
   }
 

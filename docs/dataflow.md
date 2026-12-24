@@ -55,9 +55,9 @@ and if the read itself was cancelled, every joined caller asked for that.
   ability to stop the read early, which an unsubscribable signal does not
   support anyway. Consumers do hand-roll `{ aborted: false }`; `@gmod/bam`'s
   `test/csi.test.ts` is one.
-- **an already-aborted signal** — not a waiter (see above). Unreachable today,
-  because `get()` rejects such a caller before `join` sees it, with no `await`
-  in between.
+- **an already-aborted signal** — not a waiter (see above). `get()` rejects such
+  a caller on the way in, so `join` sees one only when the fill aborted its own
+  caller as it started. `join` then cancels the read if nobody else wants it.
 
 Only the last waiter's abort reaches the read. The listener removes its signal
 from the set, and aborts the entry's controller only if the set is now empty and
