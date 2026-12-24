@@ -23,10 +23,11 @@ a value for being too large.
 
 The package exists because four gmod packages each hand-rolled this cache,
 identical except for how they weighed an entry: `@gmod/bam` and `@gmod/tabix`
-weigh decompressed bytes, `@gmod/bbi` weighs entries, and `@gmod/cram` weighed
-decoded records before it measured a decoded slice in bytes. The cache cannot
-call `sizeOf` until a read settles, so a cache that budgets this way has to own
-its entries, which is why a plain-LRU-backed package could not serve them.
+weigh decompressed bytes, `@gmod/bbi` weighed entries before its R-tree nodes
+were measured in bytes, and `@gmod/cram` weighed decoded records before it
+measured a decoded slice in bytes. The cache cannot call `sizeOf` until a read
+settles, so a cache that budgets this way has to own its entries, which is why a
+plain-LRU-backed package could not serve them.
 
 Omit `sizeOf` and the budget counts entries.
 
@@ -125,10 +126,10 @@ Before using a `SharedBudget`, note two things:
 
 - Every member must weigh in the same unit. `total` is a sum over members, so it
   means nothing unless their `sizeOf` units agree, and across these packages
-  they do not. A budget holding a bam cache (bytes) and a bbi cache (entries)
-  would be adding bytes to entries and bounding neither. `sizeOf` is opaque by
-  design, so the cache cannot detect a mismatch at runtime. Group members by
-  unit, with one budget per group.
+  they do not. A budget holding a bam cache (bytes) and an nclist cache
+  (entries) would be adding bytes to entries and bounding neither. `sizeOf` is
+  opaque by design, so the cache cannot detect a mismatch at runtime. Group
+  members by unit, with one budget per group.
 - A budget composes with `maxSize` rather than replacing it. A cache that passes
   only a budget is unbounded on its own and bounded in aggregate, which is
   usually what you want, because sharing lets one busy member use most of the

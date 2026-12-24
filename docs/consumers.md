@@ -11,23 +11,27 @@ members and means nothing unless they weigh the same thing.
 | [`@gmod/bam`](https://github.com/GMOD/bam-js)                   | parsed chunks, the unit the BAI hands out      | decompressed bytes                                        | `cacheBudget`      |
 | [`@gmod/tabix`](https://github.com/GMOD/tabix-js)               | decompressed chunks                            | decompressed bytes                                        | `chunkCacheBudget` |
 | [`@gmod/cram`](https://github.com/GMOD/cram-js)                 | decoded slices                                 | decoded bytes                                             | `cacheBudget`      |
-| [`@gmod/bbi`](https://github.com/GMOD/bbi-js)                   | headers, R-tree nodes, BigBed indices          | **entries** (1000, and 1 for each memo)                   | no                 |
+| [`@gmod/bcf`](https://github.com/GMOD/bcf-js)                   | decompressed chunks of records                 | decompressed bytes, plus 400 a record                     | `chunkCacheBudget` |
+| [`@gmod/bbi`](https://github.com/GMOD/bbi-js)                   | R-tree nodes                                   | bytes (8 MiB per zoom level)                              | `cacheBudget`      |
+|                                                                 | the header and BigBed index memos              | **entries** (1 for each memo)                             | no                 |
+| [`@gmod/hic`](https://github.com/GMOD/hic)                      | blocks of contacts                             | decoded bytes (default 128 MiB)                           | `blockCacheBudget` |
+|                                                                 | matrices, norm vectors, header and index memos | **entries** (512 and 64, memos unbounded)                 | no                 |
 | [`@gmod/nclist`](https://github.com/GMOD/nclist-js)             | chunks, lazy-array pages, data roots           | **entries** (`cacheSize`, default 100; 10 for data roots) | no                 |
-| [`@gmod/hic`](https://github.com/GMOD/hic)                      | matrices, norm vectors, header and index memos | **entries** (512 and 64)                                  | no                 |
 | [`@gmod/indexedfasta`](https://github.com/GMOD/indexedfasta-js) | the parsed `.fai`                              | unbounded, one entry                                      | no                 |
 
-bam, tabix and cram can share one budget, because all three weigh decompressed
-bytes, and a genome browser's memory problem is the sum across formats rather
-than any one of them. jbrowse puts all three on one budget. bbi, nclist and hic
-weigh entries, so those cannot join a byte budget. The cache cannot detect that
-mismatch at runtime, because `sizeOf` is opaque by design.
+Every cache here that weighs bytes can share one budget, and a genome browser's
+memory problem is the sum across formats rather than any one of them. jbrowse
+puts its bam, cram, tabix, bcf, bigWig, bigBed and `.hic` files on one budget.
+The caches that weigh entries cannot join a byte budget. The cache cannot detect
+that mismatch at runtime, because `sizeOf` is opaque by design.
 
-bbi, nclist, hic and indexedfasta use the cache mostly for its de-duplication:
-one read per key, shared by every caller, with an abort that does not reject the
-others. Their `maxSize` is an entry count that is easy to set because the values
-are small and few. indexedfasta, the degenerate case and a real one, uses the
-package as a memo: `new SharedReadCache({})`, one entry, never evicted, with the
-fill passed per `get()` call.
+nclist, indexedfasta and the entry-counted caches in bbi and hic use the cache
+mostly for its de-duplication: one read per key, shared by every caller, with an
+abort that does not reject the others. Their `maxSize`, where they set one, is
+an entry count that is easy to set because the values are small and few.
+indexedfasta, the degenerate case and a real one, uses the package as a memo:
+`new SharedReadCache({})`, one entry, never evicted, with the fill passed per
+`get()` call.
 
 ## Where the measurements live
 
