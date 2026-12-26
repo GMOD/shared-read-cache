@@ -1,3 +1,26 @@
+## [2.1.1](https://github.com/GMOD/shared-read-cache/compare/v2.1.0...v2.1.1) (2026-12-26)
+
+### Bug Fixes
+
+- A fill that aborts its own caller as it starts no longer strands it ([6ccd92c](https://github.com/GMOD/shared-read-cache/commit/6ccd92c0e722c33b005c71d870b180a364c5be05))
+
+### Chores
+
+- Drop persisted checkout credentials and the publish job's cache ([05b9fe1](https://github.com/GMOD/shared-read-cache/commit/05b9fe1dc050fee020ea2f0764dfc810bdfe4b2f))
+
+### Documentation
+
+- Npm trust needs --allow-publish and npm 11.15 ([9092d90](https://github.com/GMOD/shared-read-cache/commit/9092d9044a9b0cf616b750f482abe5a860b91a5f))
+- Which consumers weigh bytes, now that bbi, hic and bcf do ([cad98bf](https://github.com/GMOD/shared-read-cache/commit/cad98bf3e132ff6cd4d24e9f57c7e3ace0549a3b))
+
+### Other Changes
+
+- Bump deps, drop unused dev deps and stale ignores ([2f18657](https://github.com/GMOD/shared-read-cache/commit/2f186573af161d4fdd226a6e3848a31f2153181e))
+
+### Tests
+
+- Check what each caller is told across random sequences ([3402246](https://github.com/GMOD/shared-read-cache/commit/34022466d875de49ae2690dd6150fe7a18e912b9))
+
 ## [2.1.0](https://github.com/GMOD/shared-read-cache/compare/v2.0.1...v2.1.0) (2026-10-14)
 
 ### Other Changes
