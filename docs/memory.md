@@ -182,7 +182,7 @@ against what you want to _keep_, and bound total memory somewhere that can see
 the whole process.
 
 Each consumer's caching doc has a section on this, with its own numbers:
-[bam-js](https://github.com/GMOD/bam-js/blob/main/docs/caching.md#none-of-them-bound-peak-memory)
+[bam-js](https://github.com/GMOD/bam-js/blob/main/docs/caching.md#the-cache-options-bound-retained-bytes-not-peak-memory)
 and
 [tabix-js](https://github.com/GMOD/tabix-js/blob/main/docs/caching.md#none-of-these-bound-peak-memory).
 [consumers.md](consumers.md) maps the rest of the measurements to where they
