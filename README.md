@@ -1,148 +1,125 @@
 # @gmod/shared-read-cache
 
-A promise cache for reads that several callers want at once. One read per key,
-shared by everyone who asks for it while it is in flight, cancelled only once
-**every** one of them has given up.
+[![NPM version](https://img.shields.io/npm/v/@gmod/shared-read-cache.svg?style=flat-square)](https://npmjs.org/package/@gmod/shared-read-cache)
+![Build Status](https://img.shields.io/github/actions/workflow/status/GMOD/shared-read-cache/publish.yml?branch=main)
 
-## Why
+A cache for async reads that several callers want at once. Callers asking for
+the same key share one read, and the read is cancelled only once all of them
+have aborted.
 
-When a cache memoizes a bare promise built from the first caller's signal, that
-caller's abort rejects everyone else awaiting it. In a genome browser, panning
-away from one block then fails its still-wanted siblings.
+<img src="docs/img/sharing.svg" alt="When one of two callers aborts, the read continues and the other caller gets the value. When both callers abort, the read is cancelled." width="830">
+
+A cache that runs each read under its first caller's `AbortSignal` has a bug:
+when that caller aborts, every other caller waiting on the read gets the abort
+too. In a genome browser, panning away from one block then fails the neighboring
+blocks that are still in view. This package runs each read under a separate
+signal instead.
+
+## Install
+
+```sh
+npm install @gmod/shared-read-cache
+```
+
+## Usage
 
 ```js
 import { SharedReadCache } from '@gmod/shared-read-cache'
 
 const cache = new SharedReadCache({
-  cacheKey: chunk => chunk.toString(),
-  fill: (chunk, signal) => readChunk(chunk, { signal }),
+  fill: async (url, signal) => {
+    const response = await fetch(url, { signal })
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} fetching ${url}`)
+    }
+    return new Uint8Array(await response.arrayBuffer())
+  },
 })
 
-const data = await cache.get(chunk, opts.signal)
+const controller = new AbortController()
+const bytes = await cache.get('https://example.com/data', controller.signal)
 ```
 
-This package caches what a read produced, keyed however you like.
-[`@gmod/range-cache-filehandle`](https://github.com/GMOD/range-cache-filehandle)
-sits below it and caches the raw HTTP byte ranges underneath a filehandle.
+`fill` does the read. Pass on the `signal` it receives, so that the read stops
+when nobody wants it. A key that is not a string or number also needs a
+`cacheKey` function that turns it into a string.
 
-## Docs
+- **A caller that aborts gets its rejection at once,** while the read continues
+  for the others.
+- **A caller that passes no signal keeps the read running,** even if every other
+  caller aborts.
+- **A failed read is not cached.** The next `get` for that key reads again.
 
-- [docs/dataflow.md](docs/dataflow.md) — how one `get()` flows
-- [docs/memory.md](docs/memory.md) — how entries leave the cache, and the
-  measurements behind the budgets
-- [docs/api.md](docs/api.md) — every option and method
-- [docs/consumers.md](docs/consumers.md) — which gmod packages use this, and
-  where each measurement was taken
+## Limiting memory
 
-## Budgets are opt-in
-
-There is no default limit, because a sensible one depends on what you cache:
+By default the cache keeps every value. For large values or a long-lived cache,
+set a limit and an idle timeout:
 
 ```js
 const cache = new SharedReadCache({
-  maxSize: 100 * 2 ** 20,
-  sizeOf: chunk => chunk.byteLength,
-  cacheKey: chunk => chunk.toString(),
-  fill: (chunk, signal) => readChunk(chunk, { signal }),
+  fill,
+  sizeOf: bytes => bytes.byteLength,
+  maxSize: 1024 * 2 ** 20, // 1 GiB
+  idleTimeoutMs: 180_000, // 3 minutes
 })
 ```
 
-A budget bounds _retained_ memory, not request size:
+| option          | effect                                                                       |
+| --------------- | ---------------------------------------------------------------------------- |
+| `sizeOf`        | gives the size of a value; without it, every value counts as 1               |
+| `maxSize`       | drops the least recently used values when the total size goes over the limit |
+| `idleTimeoutMs` | drops a value that nothing has read for this long                            |
+| `budget`        | shares one limit between several caches                                      |
 
-- The cache never turns a value away for being too large. A value bigger than
-  the whole budget still goes in.
-- Eviction never touches a read in flight, because dropping the promise would
-  lose the de-duplication its callers rely on.
-- Eviction only discards values the cache has already handed back once, so the
-  worst a budget can cost is a re-read.
+- **Set `maxSize` larger than the values one operation reads,** such as drawing
+  one view. Below that, the cache drops each value before the next operation can
+  reuse it.
+- **`maxSize` limits what the cache keeps.** It does not limit reads in
+  progress, and the cache always keeps the most recently requested value, even
+  one larger than `maxSize`.
+- **`idleTimeoutMs` frees memory while nothing is happening.** The cache checks
+  `maxSize` when a read finishes or when you change it, so an idle cache would
+  otherwise stay at the size it reached.
 
-With no budget the cache grows for the life of the object. `@gmod/tabix`
-measured 2GB RSS panning a dense VCF before it bounded this. Pass a budget if
-the values are large or the object is long-lived.
+### One limit for several caches
 
-Setting `cache.maxSize = n` later evicts immediately, so a consumer can shed
-memory under pressure.
-
-## `idleTimeoutMs` — reclaiming while nothing is happening
-
-The cache checks `maxSize` when a read settles, so an idle cache stays at the
-level it reached, and no budget alone lowers it.
-
-```js
-const cache = new SharedReadCache({
-  maxSize: 1024 * 2 ** 20, // the ceiling under load
-  idleTimeoutMs: 180_000, // ...but only while it is being used
-  sizeOf: chunk => chunk.byteLength,
-  fill: (chunk, signal) => readChunk(chunk, { signal }),
-})
-```
-
-Use the two options together:
-
-- Set `maxSize` generously. Below one request's working set it caches _nothing_,
-  because the cache evicts each value before the next request can reuse it,
-  while the reads in flight hold their memory anyway.
-- `idleTimeoutMs` makes a generous ceiling affordable, because memory peaks
-  under load and falls back when idle.
-
-How the idle clock works:
-
-- It runs from the last **read** of an entry, or from the fill settling if
-  nothing has read it since.
-- An entry fetched once and used every second never expires.
-- A slow read still gets the full timeout for reuse after its download ends.
-- The sweep skips reads in flight.
-- `cache.sweepIdle()` reclaims on demand, for example when a tab goes hidden.
-
-The sweep timer:
-
-- The first read to settle arms it, and the first sweep that finds no settled
-  entry stops it.
-- It holds its cache weakly, so a dropped cache is collected without a
-  `dispose()` call.
-- It calls `unref` where that exists, so it never holds a Node process open.
-
-## One budget across several caches
-
-A per-cache ceiling does not bound a consumer that opens many caches, such as
-one per open file. `SharedBudget` bounds them in aggregate and evicts the
-globally least-recently-used entry, so a busy cache can use the space an idle
-one is not using:
+An app that opens a cache per file can give them all one `SharedBudget`, which
+drops the least recently used value across all of them:
 
 ```js
+import { SharedBudget, SharedReadCache } from '@gmod/shared-read-cache'
+
 const budget = new SharedBudget(1024 * 2 ** 20)
-const cache = new SharedReadCache({ budget, sizeOf, fill })
+const sizeOf = bytes => bytes.byteLength
+const cacheA = new SharedReadCache({ budget, sizeOf, fill: readFileA })
+const cacheB = new SharedReadCache({ budget, sizeOf, fill: readFileB })
 ```
 
-- `SharedBudget` works alongside `maxSize`; it does not replace it.
-- It holds its members weakly, so there is no `unregister` to call.
-- Every member must measure size in the same unit. A budget that adds one
-  cache's bytes to another's entry counts bounds neither.
+Every cache on a budget must measure size in the same unit. The caches need no
+cleanup: one that is no longer referenced is garbage-collected and leaves the
+budget.
 
-[docs/memory.md](docs/memory.md) has the measurement for dividing a ceiling by
-the file count instead.
+## Documentation
 
-## Why `sizeOf`
+- [docs/api.md](docs/api.md): every option and method
+- [docs/dataflow.md](docs/dataflow.md): how one `get()` works, and how aborts
+  are handled
+- [docs/memory.md](docs/memory.md): how values leave the cache, with
+  measurements
+- [docs/consumers.md](docs/consumers.md): the GMOD packages that use this one,
+  and what each caches
 
-`sizeOf` weighs a settled value against the budget; without it, the budget
-counts entries. The cache can only call `sizeOf` once a read settles, so a cache
-that budgets this way has to own its entries, which a plain LRU package cannot
-do. [docs/consumers.md](docs/consumers.md) lists what each gmod package weighs.
+[@gmod/range-cache-filehandle](https://github.com/GMOD/range-cache-filehandle)
+works one level lower, and caches the byte ranges a parser reads over HTTP.
 
-## Behaviour
+## Replaces `@gmod/abortable-promise-cache`
 
-- A caller with no signal pins the read. It can never abort, so aborting every
-  other caller does not stop the read, and the read is uncancellable for
-  everyone joined to it.
-- The cache drops a rejection rather than caching it, so one transient failure
-  does not make the key fail for the life of the cache.
+This package fixes two problems in the older one:
 
-## Relationship to `@gmod/abortable-promise-cache`
+- A caller that aborted was not told until the shared read finished.
+- The listener on a caller's signal was never removed, so a long-lived signal
+  collected one for every read it joined.
 
-This package replaces `@gmod/abortable-promise-cache`, which had two bugs:
+## License
 
-- It never removed its listener from a caller's signal, so a long-lived signal
-  accumulated one per key.
-- It counted a caller that arrived already aborted as a waiter. An abort
-  listener never fires on an already-aborted signal, so the count never reached
-  zero and the read became uncancellable for everyone joined to it.
+MIT

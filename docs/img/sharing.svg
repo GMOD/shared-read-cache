@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="172" viewBox="0 0 830 172"
+     font-family="Helvetica, Arial, sans-serif" fill="#24292f" role="img"
+     aria-label="A read continues when one caller aborts, and is cancelled when every caller has aborted">
+  <!-- Drawn by hand. Time runs left to right. -->
+  <rect width="830" height="172" fill="white"/>
+  <text x="110" y="26" font-size="16" font-weight="bold">One caller aborts</text>
+  <text x="490" y="26" font-size="16" font-weight="bold">Every caller aborts</text>
+  <text x="10" y="63" font-size="16" font-weight="bold">caller A</text>
+  <text x="10" y="103" font-size="16" font-weight="bold">caller B</text>
+  <text x="10" y="149" font-size="16" font-weight="bold">the read</text>
+  <rect x="110" y="44" width="320" height="28" rx="2" fill="#aceebb" stroke="#24292f" stroke-width="1.5"/>
+  <text x="270" y="63" font-size="13" text-anchor="middle">gets the value</text>
+  <rect x="150" y="84" width="120" height="28" rx="2" fill="white" stroke="#24292f" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="210" y="103" font-size="13" text-anchor="middle">aborts</text>
+  <rect x="110" y="130" width="320" height="28" rx="2" fill="#aceebb" stroke="#24292f" stroke-width="1.5"/>
+  <text x="270" y="149" font-size="13" text-anchor="middle">continues</text>
+  <rect x="490" y="44" width="140" height="28" rx="2" fill="white" stroke="#24292f" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="560" y="63" font-size="13" text-anchor="middle">aborts</text>
+  <rect x="530" y="84" width="200" height="28" rx="2" fill="white" stroke="#24292f" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="630" y="103" font-size="13" text-anchor="middle">aborts</text>
+  <rect x="490" y="130" width="240" height="28" rx="2" fill="white" stroke="#24292f" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="610" y="149" font-size="13" text-anchor="middle">cancelled when B aborts</text>
+</svg>

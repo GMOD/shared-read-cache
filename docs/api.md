@@ -24,7 +24,7 @@ The package exports the type of the options object as
 | `fill(key, signal)` | none          | Performs the read under the **shared** signal rather than any one caller's. The shared signal aborts only once every caller waiting on this key has aborted. Either this or a per-call `fill` must be present.                                                                                                                                    |
 | `cacheKey(key)`     | `String(key)` | Maps a key to its cache key.                                                                                                                                                                                                                                                                                                                      |
 | `sizeOf(value)`     | `() => 1`     | Weighs a settled value against the budget. The default makes the budget an entry count. A value it cannot weigh — a throw, `NaN`, a negative — is served to the caller as normal but not cached, since the budget could not account for it. See [memory.md](memory.md#why-sizeof), and [consumers.md](consumers.md) for what each package weighs. |
-| `maxSize`           | `Infinity`    | Budget, in whatever unit `sizeOf` returns.                                                                                                                                                                                                                                                                                                        |
+| `maxSize`           | `Infinity`    | Budget, in whatever unit `sizeOf` returns. The cache always keeps its most recently requested settled entry, so `0` does not turn caching off.                                                                                                                                                                                                    |
 | `idleTimeoutMs`     | none          | Drop an entry once nothing has asked for it for this long. `0`, a negative and `Infinity` all mean never.                                                                                                                                                                                                                                         |
 | `budget`            | none          | A [`SharedBudget`](#new-sharedbudgetlimit) this cache joins. Composes with `maxSize` rather than replacing it.                                                                                                                                                                                                                                    |
 
@@ -66,6 +66,9 @@ order.
 
 Drop one entry, or all of them, crediting the weight back to the budget.
 `clear()` also stops the idle sweep.
+
+Neither stops a read in flight. Its callers still get the value, which is not
+cached, and a `get()` for the same key in the meantime starts a second read.
 
 ### `sweepIdle()`
 

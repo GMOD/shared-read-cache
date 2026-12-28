@@ -122,7 +122,7 @@ track count.
 records the workload, the split and the refill counts, and is why this class
 exists.
 
-Before using a `SharedBudget`, note two things:
+Before using a `SharedBudget`, note three things:
 
 - Every member must weigh in the same unit. `total` is a sum over members, so it
   means nothing unless their `sizeOf` units agree, and across these packages

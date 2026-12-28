@@ -62,8 +62,9 @@ indexedfasta, the degenerate case and a real one, uses the package as a memo:
 
 ## Reading their docs against this one
 
-A consumer's option names are its own: `maxCacheBytes`, `chunkCacheSize` and
-`cacheSize` are all `maxSize`, and `cacheIdleTimeoutMs`,
-`chunkCacheIdleTimeoutMs` and `cacheIdleTimeoutMs` are all `idleTimeoutMs`. The
-budget is the exception, because consumers pass a `SharedBudget` through
-unchanged, so a bam file, a cram file and a tabix file can join the same one.
+Each consumer has its own names for these options. `maxCacheBytes`,
+`chunkCacheSize`, `blockCacheMaxBytes` and `cacheSize` are all `maxSize`, and
+`cacheIdleTimeoutMs`, `chunkCacheIdleTimeoutMs` and `blockCacheIdleTimeoutMs`
+are all `idleTimeoutMs`. The budget options are `cacheBudget`,
+`chunkCacheBudget` and `blockCacheBudget`. Each takes a `SharedBudget`, so a bam
+file, a cram file and a tabix file can join the same one.

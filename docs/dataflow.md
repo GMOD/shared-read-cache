@@ -23,10 +23,9 @@ The first check is before the cache lookup. A caller can arrive with a signal
 that has already fired, because the abort happened while some earlier `await`
 was in flight and no code in between checked the signal. Such a caller must not
 start a read it has no interest in, and must not be registered as a waiter on
-someone else's read, which is the bug that shipped in
-`@gmod/abortable-promise-cache`. An `abort` listener never fires on a signal
-that aborted before the listener was added, so the waiter count could then never
-reach zero, and the read became uncancellable for everyone joined to it.
+someone else's read. An `abort` listener never fires on a signal that aborted
+before the listener was added, so the waiter count could then never reach zero,
+and the read would be uncancellable for everyone joined to it.
 
 The second check is after the shared promise settles, on both the resolve and
 the reject path. The check reports this caller's own cancellation in preference
